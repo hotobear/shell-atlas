@@ -373,15 +373,16 @@
     user-select: none; touch-action: none;
   }
   .lb-stage img {
+    position: relative; z-index: 1;
     max-width: 98%; max-height: 96%; object-fit: contain;
     transition: transform 0.08s ease-out; cursor: grab;
   }
   .lb-stage img.dragging { cursor: grabbing; transition: none; }
   .lb-nav {
-    position: absolute; top: 50%; transform: translateY(-50%);
-    z-index: 20;
+    position: absolute; top: 50%; transform: translateY(-50%) translateZ(0);
+    z-index: 30;
     width: 42px; height: 42px; border-radius: 50%;
-    background: rgba(15, 23, 42, 0.56); border: 1px solid rgba(255,255,255,0.32);
+    background: rgba(15, 23, 42, 0.62); border: 1px solid rgba(255,255,255,0.38);
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
     color: #fff; font-size: 22px; cursor: pointer;
     display: flex; align-items: center; justify-content: center;
@@ -590,9 +591,9 @@
   </div>
   <div class="lb-body">
     <div class="lb-stage" id="lbStage">
-      <button class="lb-nav lb-prev" id="lbPrev">‹</button>
       <img id="lbImg" alt="" draggable="false" />
       <div id="lbNoPhoto" class="no-photo" style="display:none;">暂无照片</div>
+      <button class="lb-nav lb-prev" id="lbPrev">‹</button>
       <button class="lb-nav lb-next" id="lbNext">›</button>
     </div>
     <aside class="lb-info" id="lbInfo"></aside>
