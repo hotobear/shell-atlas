@@ -407,6 +407,10 @@
       padding: 12px 16px;
     }
   }
+  /* Pure full-screen photo mode (toggled by clicking the photo in detail view) */
+  .lightbox.pure-photo .lb-info { display: none; }
+  .lightbox.pure-photo .lb-stage { flex: 1 1 100%; height: 100%; width: 100%; }
+  .lightbox.pure-photo .lb-stage img { padding: 2px; }
   .lb-name { font-size: 20px; font-weight: 700; margin: 0; color: #fff; }
   .lb-latin { font-family: Georgia, serif; font-style: italic; font-size: 15px; color: #7dd3fc; }
   .lb-meta-tags { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -594,6 +598,7 @@
       <button class="lb-btn" id="zoomOutBtn">－</button>
       <button class="lb-btn" id="zoomResetBtn">100%</button>
       <button class="lb-btn" id="zoomInBtn">＋</button>
+      <button class="lb-btn" id="lbFullBtn">全屏图</button>
       <button class="lb-btn" id="lbCloseBtn">关闭</button>
     </div>
   </div>
@@ -936,8 +941,16 @@
   }
 
   function closeLightbox() {
-    els.lightbox.classList.remove('open');
+    els.lightbox.classList.remove('open', 'pure-photo');
+    const fb = document.getElementById('lbFullBtn');
+    if (fb) fb.textContent = '全屏图';
     document.body.style.overflow = '';
+  }
+
+  function togglePurePhoto() {
+    const on = els.lightbox.classList.toggle('pure-photo');
+    const fb = document.getElementById('lbFullBtn');
+    if (fb) fb.textContent = on ? '看详情' : '全屏图';
   }
 
   function updateTransform() {
@@ -1036,6 +1049,7 @@
 
     // Lightbox controls + touch swipe
     document.getElementById('lbCloseBtn').addEventListener('click', closeLightbox);
+    document.getElementById('lbFullBtn').addEventListener('click', togglePurePhoto);
     document.getElementById('lbPrev').addEventListener('click', () => openLightbox((state.lbIndex - 1 + state.filtered.length) % state.filtered.length));
     document.getElementById('lbNext').addEventListener('click', () => openLightbox((state.lbIndex + 1) % state.filtered.length));
     document.getElementById('zoomInBtn').addEventListener('click', () => { state.zoom = Math.min(6, state.zoom * 1.35); updateTransform(); });
@@ -1053,8 +1067,10 @@
       else { state.zoom = 2.4; updateTransform(); }
     });
 
-    // Desktop mouse pan (when zoomed)
+    // Desktop click on photo toggles pure full-screen photo mode
+    let mouseMoved = false;
     els.lbImg.addEventListener('mousedown', e => {
+      mouseMoved = false;
       if (state.zoom <= 1) return;
       e.preventDefault();
       state.dragging = true;
@@ -1064,6 +1080,7 @@
     });
     window.addEventListener('mousemove', e => {
       if (!state.dragging) return;
+      mouseMoved = true;
       state.panX = e.clientX - state.startX;
       state.panY = e.clientY - state.startY;
       updateTransform();
@@ -1073,11 +1090,17 @@
       state.dragging = false;
       els.lbImg.classList.remove('dragging');
     });
+    els.lbImg.addEventListener('click', e => {
+      if (mouseMoved || state.zoom > 1.05) return;
+      // Ignore synthetic click right after touchend
+      if (Date.now() - lastTouchEndTime < 450) return;
+      togglePurePhoto();
+    });
 
-    // Mobile native touch swipe & pan (reliable on iOS Safari)
+    // Mobile native touch swipe, single-tap pure-photo, and double-tap zoom
     let touchMode = null; // 'swipe' | 'pan'
     let tStartX = 0, tStartY = 0, tLastX = 0, tLastY = 0;
-    let lastTapTime = 0;
+    let lastTapTime = 0, tapTimer = null, lastTouchEndTime = 0;
 
     els.lbStage.addEventListener('touchstart', e => {
       if (e.target.closest('.lb-nav')) return;
@@ -1118,6 +1141,7 @@
 
     els.lbStage.addEventListener('touchend', e => {
       if (!touchMode) return;
+      lastTouchEndTime = Date.now();
       const mode = touchMode;
       touchMode = null;
       els.lbImg.classList.remove('dragging');
@@ -1126,24 +1150,29 @@
 
       if (mode === 'swipe') {
         if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+          if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
           if (dx < 0) openLightbox((state.lbIndex + 1) % state.filtered.length);
           else openLightbox((state.lbIndex - 1 + state.filtered.length) % state.filtered.length);
           return;
         }
         resetZoom();
-        // Double-tap zoom on mobile
         if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
           const now = Date.now();
-          if (now - lastTapTime < 300) {
+          if (now - lastTapTime < 260) {
+            if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
             state.zoom = 2.4; updateTransform();
             lastTapTime = 0;
           } else {
             lastTapTime = now;
+            tapTimer = setTimeout(() => {
+              tapTimer = null;
+              togglePurePhoto();
+            }, 260);
           }
         }
       } else if (mode === 'pan' && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
         const now = Date.now();
-        if (now - lastTapTime < 300) {
+        if (now - lastTapTime < 280) {
           resetZoom();
           lastTapTime = 0;
         } else {
