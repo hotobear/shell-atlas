@@ -1024,31 +1024,109 @@
       else { state.zoom = 2.4; updateTransform(); }
     });
 
-    let swipeStartX = 0;
-    els.lbStage.addEventListener('pointerdown', e => {
-      if (e.target.closest('.lb-nav')) return;
-      swipeStartX = e.clientX;
-      if (state.zoom > 1) {
-        state.dragging = true;
-        state.startX = e.clientX - state.panX;
-        state.startY = e.clientY - state.panY;
-        els.lbImg.classList.add('dragging');
-      }
+    // Desktop mouse pan (when zoomed)
+    els.lbImg.addEventListener('mousedown', e => {
+      if (state.zoom <= 1) return;
+      e.preventDefault();
+      state.dragging = true;
+      state.startX = e.clientX - state.panX;
+      state.startY = e.clientY - state.panY;
+      els.lbImg.classList.add('dragging');
     });
-    els.lbStage.addEventListener('pointermove', e => {
+    window.addEventListener('mousemove', e => {
       if (!state.dragging) return;
       state.panX = e.clientX - state.startX;
       state.panY = e.clientY - state.startY;
       updateTransform();
     });
-    els.lbStage.addEventListener('pointerup', e => {
-      if (state.dragging) {
-        state.dragging = false;
-        els.lbImg.classList.remove('dragging');
-      } else if (state.zoom <= 1.05 && Math.abs(e.clientX - swipeStartX) > 60) {
-        if (e.clientX < swipeStartX) openLightbox((state.lbIndex + 1) % state.filtered.length);
-        else openLightbox((state.lbIndex - 1 + state.filtered.length) % state.filtered.length);
+    window.addEventListener('mouseup', () => {
+      if (!state.dragging) return;
+      state.dragging = false;
+      els.lbImg.classList.remove('dragging');
+    });
+
+    // Mobile native touch swipe & pan (reliable on iOS Safari)
+    let touchMode = null; // 'swipe' | 'pan'
+    let tStartX = 0, tStartY = 0, tLastX = 0, tLastY = 0;
+    let lastTapTime = 0;
+
+    els.lbStage.addEventListener('touchstart', e => {
+      if (e.target.closest('.lb-nav')) return;
+      if (e.touches.length !== 1) { touchMode = null; return; }
+      const t = e.touches[0];
+      tStartX = tLastX = t.clientX;
+      tStartY = tLastY = t.clientY;
+      if (state.zoom > 1.05) {
+        touchMode = 'pan';
+        state.startX = t.clientX - state.panX;
+        state.startY = t.clientY - state.panY;
+        els.lbImg.classList.add('dragging');
+      } else {
+        touchMode = 'swipe';
+        els.lbImg.classList.add('dragging');
       }
+    }, { passive: true });
+
+    els.lbStage.addEventListener('touchmove', e => {
+      if (!touchMode || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      tLastX = t.clientX;
+      tLastY = t.clientY;
+      const dx = tLastX - tStartX;
+      const dy = tLastY - tStartY;
+      if (touchMode === 'pan') {
+        e.preventDefault();
+        state.panX = tLastX - state.startX;
+        state.panY = tLastY - state.startY;
+        updateTransform();
+      } else if (touchMode === 'swipe') {
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+          e.preventDefault();
+          els.lbImg.style.transform = `translate(${dx * 0.6}px, 0px) scale(1)`;
+        }
+      }
+    }, { passive: false });
+
+    els.lbStage.addEventListener('touchend', e => {
+      if (!touchMode) return;
+      const mode = touchMode;
+      touchMode = null;
+      els.lbImg.classList.remove('dragging');
+      const dx = tLastX - tStartX;
+      const dy = tLastY - tStartY;
+
+      if (mode === 'swipe') {
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) {
+          if (dx < 0) openLightbox((state.lbIndex + 1) % state.filtered.length);
+          else openLightbox((state.lbIndex - 1 + state.filtered.length) % state.filtered.length);
+          return;
+        }
+        resetZoom();
+        // Double-tap zoom on mobile
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+          const now = Date.now();
+          if (now - lastTapTime < 300) {
+            state.zoom = 2.4; updateTransform();
+            lastTapTime = 0;
+          } else {
+            lastTapTime = now;
+          }
+        }
+      } else if (mode === 'pan' && Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+        const now = Date.now();
+        if (now - lastTapTime < 300) {
+          resetZoom();
+          lastTapTime = 0;
+        } else {
+          lastTapTime = now;
+        }
+      }
+    }, { passive: true });
+
+    els.lbStage.addEventListener('touchcancel', () => {
+      touchMode = null;
+      els.lbImg.classList.remove('dragging');
+      if (state.zoom <= 1.05) resetZoom();
     });
 
     window.addEventListener('keydown', e => {
