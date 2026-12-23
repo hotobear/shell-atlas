@@ -365,7 +365,7 @@
     flex: 1; display: grid; grid-template-columns: 1fr 340px; min-height: 0;
   }
   @media (max-width: 900px) {
-    .lb-body { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    .lb-body { grid-template-columns: 1fr; grid-template-rows: 62% 38%; }
   }
   .lb-stage {
     position: relative; overflow: hidden;
@@ -397,7 +397,7 @@
     overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
   }
   @media (max-width: 900px) {
-    .lb-info { border-left: none; border-top: 1px solid rgba(255,255,255,0.1); max-height: 34vh; padding: 12px 16px; }
+    .lb-info { border-left: none; border-top: 1px solid rgba(255,255,255,0.1); height: 100%; max-height: none; padding: 12px 16px; }
   }
   .lb-name { font-size: 20px; font-weight: 700; margin: 0; color: #fff; }
   .lb-latin { font-family: Georgia, serif; font-style: italic; font-size: 15px; color: #7dd3fc; }
@@ -873,21 +873,42 @@
   }
 
   /* Lightbox */
+  let lbLoadToken = 0;
+  function preloadNeighbor(idx) {
+    if (!state.filtered.length) return;
+    const item = state.filtered[(idx + state.filtered.length) % state.filtered.length];
+    if (item && item.thumb) { const i1 = new Image(); i1.src = resolveAssetUrl(item.thumb); }
+    if (item && item.image) { const i2 = new Image(); i2.src = resolveAssetUrl(item.image); }
+  }
+
   function openLightbox(idx) {
     if (idx < 0 || idx >= state.filtered.length) return;
     state.lbIndex = idx;
+    const myToken = ++lbLoadToken;
     resetZoom();
     const s = state.filtered[idx];
     els.lbCounter.textContent = `${idx + 1} / ${state.filtered.length}`;
-    if (s.image) {
+    if (s.image || s.thumb) {
       els.lbImg.style.display = 'block';
       els.lbNoPhoto.style.display = 'none';
-      els.lbImg.src = resolveAssetUrl(s.image);
+      const thumbUrl = resolveAssetUrl(s.thumb || s.image);
+      const fullUrl = resolveAssetUrl(s.image || s.thumb);
+      // Show cached thumbnail immediately to avoid blank flash
+      els.lbImg.src = thumbUrl;
       els.lbImg.alt = s.name;
+      if (fullUrl !== thumbUrl) {
+        const hi = new Image();
+        hi.onload = () => {
+          if (lbLoadToken === myToken) els.lbImg.src = fullUrl;
+        };
+        hi.src = fullUrl;
+      }
     } else {
       els.lbImg.style.display = 'none';
       els.lbNoPhoto.style.display = 'block';
     }
+    preloadNeighbor(idx + 1);
+    preloadNeighbor(idx - 1);
     const statusClass = s.status === '已核对' ? 'badge-status-ok' : (s.status === '未鉴定' ? 'badge-status-unk' : 'badge-status-warn');
     els.lbInfo.innerHTML = `
       <div>
