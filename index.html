@@ -987,6 +987,10 @@
   }
 
   async function init() {
+    // Clean cache-busting query param from URL if present
+    if (location.search.includes('_r=')) {
+      try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
+    }
     const ok = await loadData(false);
     if (ok) bindEvents();
   }
@@ -1372,7 +1376,14 @@
       applyFilterAndRender(); els.searchInput.focus();
     });
 
-    els.refreshBtn.addEventListener('click', () => loadData(true));
+    els.refreshBtn.addEventListener('click', () => {
+      els.refreshBtn.classList.add('spinning');
+      showToast('正在刷新页面与云端数据…');
+      // Force-bypass iOS PWA HTML cache so both UI updates and COS data refresh
+      setTimeout(() => {
+        window.location.replace(location.pathname + '?_r=' + Date.now());
+      }, 150);
+    });
     els.catTrigger.addEventListener('click', () => openSheet('catSheet'));
     els.filterBtn.addEventListener('click', () => openSheet('filterSheet'));
     els.moreBtn.addEventListener('click', () => openSheet('moreSheet'));
