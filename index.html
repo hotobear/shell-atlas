@@ -97,6 +97,30 @@
     display: none; align-items: center; justify-content: center; font-size: 13px;
   }
   .search-clear.show { display: inline-flex; }
+  .search-suggest {
+    position: absolute; left: 0; right: 0; top: 43px; z-index: 60;
+    background: var(--surface); border: 1px solid rgba(22,32,44,0.12);
+    border-radius: 12px; box-shadow: 0 10px 28px rgba(22,32,44,0.14);
+    padding: 10px 12px; display: none; flex-direction: column; gap: 8px;
+  }
+  .search-suggest.open { display: flex; }
+  .suggest-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11.5px; color: var(--ink-subtle); font-weight: 600;
+  }
+  .suggest-clear {
+    border: none; background: transparent; color: var(--ink-subtle);
+    font-size: 11.5px; cursor: pointer; padding: 0;
+  }
+  .suggest-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .suggest-chip {
+    border: 1px solid var(--border); background: var(--bg); color: var(--ink);
+    padding: 4px 9px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
+  }
+  .suggest-chip:hover { background: var(--accent-soft); color: var(--accent); border-color: rgba(27,73,101,0.3); }
+  mark.hl {
+    background: #fef08a; color: #16202c; padding: 0 2px; border-radius: 3px;
+  }
 
   .icon-btn {
     position: relative; height: 38px; padding: 0 11px; flex-shrink: 0;
@@ -510,8 +534,9 @@
       </div>
       <div class="search-box">
         <span class="search-icon">🔍</span>
-        <input id="searchInput" type="search" placeholder="搜中文名、拉丁名、分类、备注…" autocomplete="off" />
+        <input id="searchInput" type="search" placeholder="搜中文、拼音首字母(bl)、拉丁名、科属、备注…" autocomplete="off" />
         <button class="search-clear" id="searchClear" title="清空">×</button>
+        <div class="search-suggest" id="searchSuggest"></div>
       </div>
       <button class="icon-btn" id="refreshBtn" title="刷新云端数据">
         <span class="spin-ico">↻</span>
@@ -733,6 +758,7 @@
     desktopSub: document.getElementById('desktopSub'),
     searchInput: document.getElementById('searchInput'),
     searchClear: document.getElementById('searchClear'),
+    searchSuggest: document.getElementById('searchSuggest'),
     refreshBtn: document.getElementById('refreshBtn'),
     filterBtn: document.getElementById('filterBtn'),
     moreBtn: document.getElementById('moreBtn'),
@@ -797,6 +823,115 @@
   function extractIdOrder(id) {
     const m = String(id || '').match(/(\d+)/);
     return m ? parseInt(m[1], 10) : 0;
+  }
+
+  /* Zero-dependency Chinese Pinyin initials (with malacology rare-char & polyphone table) */
+  const PY_COLLATOR = (typeof Intl !== 'undefined' && Intl.Collator)
+    ? new Intl.Collator('zh-CN-u-co-pinyin')
+    : null;
+  const PY_BOUNDS = [
+    ['a','阿'],['b','八'],['c','嚓'],['d','哒'],['e','妸'],['f','发'],['g','旮'],
+    ['h','哈'],['j','讥'],['k','咔'],['l','垃'],['m','妈'],['n','拿'],['o','噢'],
+    ['p','啪'],['q','期'],['r','然'],['s','撒'],['t','塌'],['w','挖'],['x','昔'],
+    ['y','压'],['z','匝']
+  ];
+  const PY_RARE = {
+    '蜑':'d','榧':'f','蝾':'r','鹑':'c','笠':'l','鳖':'b','蜷':'q','蛤':'gh',
+    '螺':'l','芋':'y','笋':'s','鲍':'b','蛎':'l','贻':'y','蚶':'h','蜊':'l',
+    '杓':'s','栉':'z','疣':'y','芮':'r','濑':'l','鬘':'m','峨':'e','缀':'z',
+    '黍':'s','嵌':'q','旋':'x','涡':'w','蛹':'y','蜗':'w','砗':'c','磲':'q',
+    '单':'ds','重':'cz','参':'cs','弹':'dt','壳':'kq','长':'cz','乐':'yl',
+    '行':'xh','露':'l','褶':'z','黏':'n','棘':'j','琉':'l','璃':'l','帕':'p',
+    '苣':'j','莴':'w','芭':'b','蕉':'j','琵':'p','琶':'p','疙':'g','瘩':'d',
+    '玛':'m','瑙':'n','荔':'l','睫':'j','蝎':'x','痣':'z','奎':'k','鼬':'y',
+    '釉':'y','瑰':'g','珂':'k','猬':'w','犁':'l','鲨':'s','礁':'j'
+  };
+  const pyCharCache = {};
+  function getCharInitials(ch) {
+    if (pyCharCache[ch] !== undefined) return pyCharCache[ch];
+    if (PY_RARE[ch]) return (pyCharCache[ch] = PY_RARE[ch]);
+    const code = ch.charCodeAt(0);
+    if (code < 0x4e00 || code > 0x9fff) return (pyCharCache[ch] = '');
+    if (!PY_COLLATOR) return (pyCharCache[ch] = '');
+    let letter = '';
+    for (let i = PY_BOUNDS.length - 1; i >= 0; i--) {
+      if (PY_COLLATOR.compare(ch, PY_BOUNDS[i][1]) >= 0) {
+        letter = PY_BOUNDS[i][0];
+        break;
+      }
+    }
+    return (pyCharCache[ch] = letter);
+  }
+  function buildPinyinKeys(text) {
+    if (!text) return '';
+    // Generate primary initial string plus alternate polyphone variants (e.g. 蛤 -> g & h)
+    let primary = '';
+    let alt = '';
+    let hasAlt = false;
+    for (const ch of String(text)) {
+      const ini = getCharInitials(ch);
+      if (ini) {
+        primary += ini[0];
+        if (ini.length > 1) { alt += ini[1]; hasAlt = true; }
+        else alt += ini[0];
+      }
+    }
+    return hasAlt ? `${primary} ${alt}` : primary;
+  }
+  function ensureSearchIndex(specs) {
+    for (const s of specs) {
+      if (s._searchReady) continue;
+      s._pyName = buildPinyinKeys(s.name);
+      s._pyCat = buildPinyinKeys(s.category);
+      s._hayMain = `${s.name || ''} ${s.latin || ''} ${s.category || ''} ${s.family || ''} ${s.genus || ''}`.toLowerCase();
+      s._hayAll = `${s._hayMain} ${s.aphia_id || ''} ${s.note || ''} ${s.status || ''} ${s.is_duplicate ? '同种 重复' : ''} ${s._pyName} ${s._pyCat}`.toLowerCase();
+      s._searchReady = true;
+    }
+  }
+  function highlightText(text, terms) {
+    const raw = String(text || '');
+    if (!terms.length || !raw) return esc(raw);
+    const valid = terms.filter(t => t.length >= 1 && !/^[a-z]{1}$/i.test(t));
+    if (!valid.length) return esc(raw);
+    const pattern = valid.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    if (!pattern) return esc(raw);
+    const re = new RegExp(`(${pattern})`, 'gi');
+    return raw.split(re).map((part, i) => i % 2 === 1 ? `<mark class="hl">${esc(part)}</mark>` : esc(part)).join('');
+  }
+
+  /* Recent search history (localStorage) */
+  const HIST_KEY = 'shell_atlas_search_hist_v1';
+  const QUICK_HINTS = ['宝螺', '芋螺', '骨螺', '待办', '未鉴定', '同种', '紫色', '新西兰'];
+  function getHistory() {
+    try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { return []; }
+  }
+  function saveHistory(term) {
+    const q = (term || '').trim();
+    if (!q || q.length < 1) return;
+    const list = [q, ...getHistory().filter(x => x !== q)].slice(0, 6);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(list)); } catch {}
+  }
+  function renderSearchSuggest() {
+    const hist = getHistory();
+    let html = '';
+    if (hist.length) {
+      html += `
+        <div class="suggest-head">
+          <span>最近搜索</span>
+          <button class="suggest-clear" id="clearHistBtn">清空</button>
+        </div>
+        <div class="suggest-chips">
+          ${hist.map(h => `<button class="suggest-chip" data-sq="${esc(h)}">${esc(h)}</button>`).join('')}
+        </div>
+      `;
+    }
+    html += `
+      <div class="suggest-head"><span>快捷搜索（支持拼音首字母如 bl / yl）</span></div>
+      <div class="suggest-chips">
+        ${QUICK_HINTS.map(h => `<button class="suggest-chip" data-sq="${esc(h)}">${esc(h)}</button>`).join('')}
+      </div>
+    `;
+    els.searchSuggest.innerHTML = html;
   }
 
   function resolveAssetUrl(p) {
@@ -1002,19 +1137,40 @@
   }
 
   function applyFilterAndRender() {
+    ensureSearchIndex(state.data.specimens);
     const terms = state.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let list = state.data.specimens.filter(s => {
       if (state.status !== 'ALL' && s.status !== state.status) return false;
       if (state.category !== 'ALL' && s.category !== state.category) return false;
       if (state.dedup && (s.is_duplicate || s.status === '未鉴定')) return false;
       if (terms.length) {
-        const hay = `${s.name} ${s.latin} ${s.category} ${s.family || ''} ${s.genus || ''} ${s.aphia_id || ''} ${s.note} ${s.status}`.toLowerCase();
-        for (const t of terms) if (!hay.includes(t)) return false;
+        for (const t of terms) if (!s._hayAll.includes(t)) return false;
       }
       return true;
     });
 
+    function relevanceScore(s) {
+      if (!terms.length) return 0;
+      let score = 0;
+      const nameL = (s.name || '').toLowerCase();
+      const catL = (s.category || '').toLowerCase();
+      const latL = (s.latin || '').toLowerCase();
+      for (const t of terms) {
+        if (nameL === t || catL === t || latL === t) score += 100;
+        else if (nameL.startsWith(t) || latL.startsWith(t) || (s._pyName && s._pyName.startsWith(t))) score += 60;
+        else if (nameL.includes(t) || latL.includes(t) || catL.includes(t)) score += 35;
+        else if (s._pyName.includes(t) || s._pyCat.includes(t)) score += 25;
+        else if (s._hayMain.includes(t)) score += 15;
+        else score += 5;
+      }
+      return score;
+    }
+
     list.sort((a, b) => {
+      if (terms.length) {
+        const ra = relevanceScore(a), rb = relevanceScore(b);
+        if (ra !== rb) return rb - ra;
+      }
       if (state.sort === 'newest') {
         return extractIdOrder(b.id) - extractIdOrder(a.id);
       }
@@ -1034,7 +1190,7 @@
     });
 
     state.filtered = list;
-    els.resultCount.textContent = `共 ${list.length} 条标本`;
+    els.resultCount.textContent = terms.length ? `命中 ${list.length} 条标本` : `共 ${list.length} 条标本`;
     els.emptyState.style.display = list.length ? 'none' : 'block';
     renderActiveTags();
 
@@ -1059,9 +1215,9 @@
           ${photos.length > 1 ? `<span class="badge-multi">📷 ${photos.length} 图</span>` : ''}
         </div>
         <div class="card-body">
-          <h2 class="card-name">${esc(s.name || '未命名')}</h2>
-          <div class="card-latin">${esc(s.latin || '拉丁名待补')}</div>
-          ${s.note ? `<div class="card-note">${esc(s.note)}</div>` : ''}
+          <h2 class="card-name">${highlightText(s.name || '未命名', terms)}</h2>
+          <div class="card-latin">${s.latin ? highlightText(s.latin, terms) : '拉丁名待补'}</div>
+          ${s.note ? `<div class="card-note">${highlightText(s.note, terms)}</div>` : ''}
         </div>
       </article>
     `;
@@ -1167,9 +1323,47 @@
   }
 
   function bindEvents() {
+    els.searchInput.addEventListener('focus', () => {
+      if (!els.searchInput.value.trim()) {
+        renderSearchSuggest();
+        els.searchSuggest.classList.add('open');
+      }
+    });
     els.searchInput.addEventListener('input', e => {
       state.query = e.target.value;
       els.searchClear.classList.toggle('show', !!state.query);
+      if (state.query.trim()) els.searchSuggest.classList.remove('open');
+      else { renderSearchSuggest(); els.searchSuggest.classList.add('open'); }
+      applyFilterAndRender();
+    });
+    els.searchInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        saveHistory(els.searchInput.value);
+        els.searchSuggest.classList.remove('open');
+        els.searchInput.blur();
+      } else if (e.key === 'Escape') {
+        els.searchSuggest.classList.remove('open');
+      }
+    });
+    els.searchInput.addEventListener('blur', () => {
+      if (els.searchInput.value.trim()) saveHistory(els.searchInput.value);
+      setTimeout(() => els.searchSuggest.classList.remove('open'), 180);
+    });
+    els.searchSuggest.addEventListener('mousedown', e => e.preventDefault());
+    els.searchSuggest.addEventListener('click', e => {
+      if (e.target.id === 'clearHistBtn') {
+        try { localStorage.removeItem(HIST_KEY); } catch {}
+        renderSearchSuggest();
+        return;
+      }
+      const chip = e.target.closest('button[data-sq]');
+      if (!chip) return;
+      const q = chip.dataset.sq;
+      els.searchInput.value = q;
+      state.query = q;
+      els.searchClear.classList.add('show');
+      saveHistory(q);
+      els.searchSuggest.classList.remove('open');
       applyFilterAndRender();
     });
     els.searchClear.addEventListener('click', () => {
