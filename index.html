@@ -6,6 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="贝壳图鉴" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
 <title>贝壳图鉴</title>
 <style>
   :root {
@@ -483,7 +485,7 @@
 <div class="sheet-mask" id="catSheet">
   <div class="sheet">
     <div class="sheet-head">
-      <h3>选择分类（54 类 · 按演化顺序）</h3>
+      <h3 id="catSheetTitle">选择分类（按演化顺序）</h3>
       <button class="sheet-close" data-close="catSheet">×</button>
     </div>
     <div class="sheet-body">
@@ -619,7 +621,7 @@
   const COS_BASE = 'https://shell-1309042718.cos.ap-guangzhou.myqcloud.com';
   let dataSourceMode = 'cloud';
 
-  // Biological grouping for the 54 categories
+  // Biological grouping for the categories (gastropods = all remaining)
   const PHYLA_GROUPS = [
     { title: '棘皮动物 · 多板 / 掘足纲', cats: ['海星', '海胆', '石鳖', '角贝'] },
     { title: '双壳纲（贝类）', cats: ['扇贝', '海菊蛤', '蛤', '鸟蛤', '帘蛤'] },
@@ -769,13 +771,15 @@
     const q = (filterText || '').trim().toLowerCase();
     const usedInEarly = new Set([...PHYLA_GROUPS[0].cats, ...PHYLA_GROUPS[1].cats]);
     const gastropods = state.data.categories.filter(c => !usedInEarly.has(c));
+    const titleEl = document.getElementById('catSheetTitle');
+    if (titleEl) titleEl.textContent = `选择分类（${state.data.categories.length} 类 · 按演化顺序）`;
 
     let html = '';
     if (!q) {
       html += `
         <div style="margin-bottom:12px;">
           <button class="cat-cell ${state.category === 'ALL' ? 'active' : ''}" data-cat="ALL" style="width:100%;justify-content:center;padding:10px;">
-            全部 54 个分类（共 ${state.data.specimens.length} 条标本）
+            全部 ${state.data.categories.length} 个分类（共 ${state.data.specimens.length} 条标本）
           </button>
         </div>
       `;
