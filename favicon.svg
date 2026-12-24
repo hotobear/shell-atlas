@@ -1,33 +1,42 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#1b4965"/>
-      <stop offset="100%" stop-color="#0f2d40"/>
+    <!-- Refined Apple matte obsidian gradient -->
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#24262b"/>
+      <stop offset="100%" stop-color="#111215"/>
     </linearGradient>
-    <linearGradient id="shell" x1="0.2" y1="0.1" x2="0.8" y2="0.9">
-      <stop offset="0%" stop-color="#fff8ee"/>
-      <stop offset="60%" stop-color="#f3dfc1"/>
-      <stop offset="100%" stop-color="#ddb892"/>
+    <!-- Seamless stroke gradient: crisp pure white warming subtly into champagne gold at center -->
+    <linearGradient id="spiralStroke" x1="0.05" y1="0.15" x2="0.82" y2="0.82">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="58%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e7be82"/>
     </linearGradient>
   </defs>
-  <rect width="180" height="180" rx="40" fill="url(#bg)"/>
-  <!-- Scallop / Sea shell emblem -->
-  <g transform="translate(90,94)">
-    <!-- Outer fan silhouette -->
-    <path d="M 0,-56 C 32,-56 58,-30 56,4 C 54,24 38,38 20,44 L 24,54 L -24,54 L -20,44 C -38,38 -54,24 -56,4 C -58,-30 -32,-56 0,-56 Z" fill="url(#shell)"/>
-    <!-- Shell ribs -->
-    <g stroke="#1b4965" stroke-width="3.2" stroke-linecap="round" opacity="0.55">
-      <line x1="0" y1="42" x2="0" y2="-52"/>
-      <line x1="0" y1="42" x2="-19" y2="-48"/>
-      <line x1="0" y1="42" x2="19" y2="-48"/>
-      <line x1="0" y1="42" x2="-36" y2="-36"/>
-      <line x1="0" y1="42" x2="36" y2="-36"/>
-      <line x1="0" y1="42" x2="-48" y2="-16"/>
-      <line x1="0" y1="42" x2="48" y2="-16"/>
-      <line x1="0" y1="42" x2="-50" y2="8"/>
-      <line x1="0" y1="42" x2="50" y2="8"/>
-    </g>
-    <!-- Umbo highlight -->
-    <circle cx="0" cy="40" r="8" fill="#fff8ee" stroke="#1b4965" stroke-width="2.5" opacity="0.85"/>
+
+  <!-- Full-bleed square canvas -->
+  <rect width="180" height="180" fill="url(#bg)"/>
+
+  <!-- Flat 2D stepped Fibonacci Nautilus chambers (pure Apple geometric layering) -->
+  <path d="M 105.25,129.65 L 25.95,129.65 A 79.30,79.30 0 0,1 105.25,50.35 Z" fill="#ffffff" fill-opacity="0.06"/>
+  <path d="M 105.25,99.15 L 105.25,50.35 A 48.80,48.80 0 0,1 154.05,99.15 Z"  fill="#ffffff" fill-opacity="0.11"/>
+  <path d="M 123.55,99.15 L 154.05,99.15 A 30.50,30.50 0 0,1 123.55,129.65 Z"  fill="#e7be82" fill-opacity="0.15"/>
+  <path d="M 123.55,111.35 L 123.55,129.65 A 18.30,18.30 0 0,1 105.25,111.35 Z"  fill="#e7be82" fill-opacity="0.22"/>
+  <path d="M 117.45,111.35 L 105.25,111.35 A 12.20,12.20 0 0,1 117.45,99.15 Z"  fill="#e7be82" fill-opacity="0.30"/>
+
+  <!-- Precision hairline Fibonacci golden rectangle grid -->
+  <g stroke="rgba(255,255,255,0.17)" stroke-width="1.15" fill="none">
+    <rect x="25.95" y="50.35" width="128.10" height="79.30" rx="1.5"/>
+    <line x1="105.25" y1="50.35" x2="105.25" y2="129.65"/>
+    <line x1="105.25" y1="99.15" x2="154.05" y2="99.15"/>
+    <line x1="123.55" y1="99.15" x2="123.55" y2="129.65"/>
+    <line x1="105.25" y1="111.35" x2="123.55" y2="111.35"/>
+    <line x1="117.45" y1="99.15" x2="117.45" y2="111.35"/>
+    <line x1="117.45" y1="105.25" x2="123.55" y2="105.25"/>
   </g>
+
+  <!-- Continuous razor-sharp Fibonacci golden spiral -->
+  <path d="M 25.95,129.65 A 79.30,79.30 0 0,1 105.25,50.35 A 48.80,48.80 0 0,1 154.05,99.15 A 30.50,30.50 0 0,1 123.55,129.65 A 18.30,18.30 0 0,1 105.25,111.35 A 12.20,12.20 0 0,1 117.45,99.15 A 6.10,6.10 0 0,1 123.55,105.25 A 6.10,6.10 0 0,1 117.45,111.35" fill="none" stroke="url(#spiralStroke)" stroke-width="4.4" stroke-linecap="round"/>
+
+  <!-- Subtle precision focal point at the golden ratio pole -->
+  <circle cx="118.67" cy="106.78" r="2.3" fill="#e7be82"/>
 </svg>
