@@ -117,6 +117,64 @@
     display: none;
   }
   .icon-btn.has-active .dot-badge { display: block; }
+  @keyframes spin360 { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .icon-btn.spinning .spin-ico { display: inline-block; animation: spin360 0.7s linear infinite; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%) translateY(16px); z-index: 150;
+    background: rgba(22, 32, 44, 0.9); color: #fff;
+    padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 500;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Multi-photo badge on card & switcher in lightbox */
+  .badge-multi {
+    position: absolute; right: 8px; bottom: 8px;
+    background: rgba(15, 23, 42, 0.72); color: #fff;
+    font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    pointer-events: none;
+  }
+  .lb-thumbs {
+    position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+    z-index: 30; display: none; align-items: center; gap: 6px;
+    padding: 5px 8px; border-radius: 12px;
+    background: rgba(15, 23, 42, 0.68); border: 1px solid rgba(255,255,255,0.2);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    max-width: 90%; overflow-x: auto;
+  }
+  .lb-thumbs.show { display: flex; }
+  .lb-thumb-btn {
+    padding: 0; border: 2px solid transparent; border-radius: 7px;
+    width: 42px; height: 42px; overflow: hidden; cursor: pointer;
+    background: #0f172a; flex-shrink: 0; position: relative;
+  }
+  .lb-thumb-btn.active { border-color: #7dd3fc; }
+  .lb-thumb-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Stats Dashboard Sheet */
+  .stats-bars { display: flex; flex-direction: column; gap: 8px; }
+  .stat-bar-row {
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 8px 10px; border-radius: 10px; background: var(--bg);
+    border: 1px solid transparent; cursor: pointer; text-align: left; width: 100%;
+    transition: border-color 0.12s, background 0.12s;
+  }
+  .stat-bar-row:hover { border-color: rgba(27,73,101,0.3); background: var(--accent-soft); }
+  .stat-bar-top {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 13px; color: var(--ink);
+  }
+  .stat-bar-top .nums { font-size: 12px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+  .stat-bar-track {
+    width: 100%; height: 6px; border-radius: 999px; background: rgba(22,32,44,0.08); overflow: hidden;
+  }
+  .stat-bar-fill {
+    height: 100%; border-radius: 999px; background: linear-gradient(90deg, #1b4965, #32ade6);
+  }
 
   /* Row 2: Category trigger + quick scrollable pills */
   .row-cats {
@@ -456,6 +514,9 @@
         <input id="searchInput" type="search" placeholder="搜中文名、拉丁名、分类、备注…" autocomplete="off" />
         <button class="search-clear" id="searchClear" title="清空">×</button>
       </div>
+      <button class="icon-btn" id="refreshBtn" title="刷新云端数据">
+        <span class="spin-ico">↻</span>
+      </button>
       <button class="icon-btn" id="filterBtn" title="筛选与视图">
         <span>筛选</span><span class="dot-badge"></span>
       </button>
@@ -513,6 +574,7 @@
         <div class="sheet-sec-title">排序方式</div>
         <div class="opt-row" id="sortOpts">
           <button class="opt-btn active" data-sort="tax">分类演化 + 拉丁名</button>
+          <button class="opt-btn" data-sort="newest">最新入库</button>
           <button class="opt-btn" data-sort="latin">拉丁名 A→Z</button>
           <button class="opt-btn" data-sort="name">中文名</button>
         </div>
@@ -552,6 +614,9 @@
     </div>
     <div class="sheet-body">
       <div class="menu-stats-card" id="menuStatsCard"></div>
+      <button class="menu-btn" id="openStatsBtn">
+        <span>📊 分类统计面板（54 类排行与明细）</span><span>›</span>
+      </button>
       <button class="menu-btn" id="openCaptureBtn">
         <span>📸 拍照 / 选图录入新标本（备用入口）</span><span>›</span>
       </button>
@@ -559,6 +624,24 @@
         <span>📥 导出 specimens.json 数据备份</span><span>›</span>
       </button>
       <div class="menu-source-note" id="sourceNote"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Stats Dashboard Sheet -->
+<div class="sheet-mask" id="statsSheet">
+  <div class="sheet">
+    <div class="sheet-head">
+      <h3>📊 分类统计面板</h3>
+      <button class="sheet-close" data-close="statsSheet">×</button>
+    </div>
+    <div class="sheet-body">
+      <div class="menu-stats-card" id="dashKpiCard"></div>
+      <div class="opt-row" id="statsSortOpts">
+        <button class="opt-btn active" data-ssort="count">按物种数排行</button>
+        <button class="opt-btn" data-ssort="tax">按生物演化顺序</button>
+      </div>
+      <div class="stats-bars" id="statsBars"></div>
     </div>
   </div>
 </div>
@@ -611,10 +694,12 @@
       <div id="lbNoPhoto" class="no-photo" style="display:none;">暂无照片</div>
       <button class="lb-nav lb-prev" id="lbPrev">‹</button>
       <button class="lb-nav lb-next" id="lbNext">›</button>
+      <div class="lb-thumbs" id="lbThumbs"></div>
     </div>
     <aside class="lb-info" id="lbInfo"></aside>
   </div>
 </div>
+<div class="toast" id="toast"></div>
 
 <script src="data/specimens.js"></script>
 <script>
@@ -640,6 +725,8 @@
     fit: 'cover',
     filtered: [],
     lbIndex: -1,
+    lbPhotoIdx: 0,
+    statsSort: 'count',
     zoom: 1, panX: 0, panY: 0, dragging: false, startX: 0, startY: 0,
   };
 
@@ -647,6 +734,7 @@
     desktopSub: document.getElementById('desktopSub'),
     searchInput: document.getElementById('searchInput'),
     searchClear: document.getElementById('searchClear'),
+    refreshBtn: document.getElementById('refreshBtn'),
     filterBtn: document.getElementById('filterBtn'),
     moreBtn: document.getElementById('moreBtn'),
     catTrigger: document.getElementById('catTrigger'),
@@ -665,18 +753,52 @@
     dedupToggle: document.getElementById('dedupToggle'),
     menuStatsCard: document.getElementById('menuStatsCard'),
     sourceNote: document.getElementById('sourceNote'),
+    dashKpiCard: document.getElementById('dashKpiCard'),
+    statsBars: document.getElementById('statsBars'),
+    statsSortOpts: document.getElementById('statsSortOpts'),
     lightbox: document.getElementById('lightbox'),
     lbCounter: document.getElementById('lbCounter'),
     lbStage: document.getElementById('lbStage'),
     lbImg: document.getElementById('lbImg'),
     lbNoPhoto: document.getElementById('lbNoPhoto'),
+    lbThumbs: document.getElementById('lbThumbs'),
     lbInfo: document.getElementById('lbInfo'),
+    toast: document.getElementById('toast'),
     capPhoto: document.getElementById('capPhoto'),
     capPreview: document.getElementById('capPreview'),
     capName: document.getElementById('capName'),
     capCategory: document.getElementById('capCategory'),
     capNote: document.getElementById('capNote'),
   };
+
+  let toastTimer = null;
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => els.toast.classList.remove('show'), 2200);
+  }
+
+  function getSpecimenPhotos(s) {
+    if (Array.isArray(s.images) && s.images.length) {
+      return s.images.map(item => {
+        if (typeof item === 'string') {
+          return { full: item, thumb: item.replace(/^images\//, 'thumbs/'), label: '' };
+        }
+        const full = item.image || item.url || '';
+        return { full, thumb: item.thumb || full, label: item.label || '' };
+      }).filter(p => p.full || p.thumb);
+    }
+    if (s.image || s.thumb) {
+      return [{ full: s.image || s.thumb, thumb: s.thumb || s.image, label: '' }];
+    }
+    return [];
+  }
+
+  function extractIdOrder(id) {
+    const m = String(id || '').match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : 0;
+  }
 
   function resolveAssetUrl(p) {
     if (!p) return '';
@@ -697,32 +819,42 @@
     if (!els.lightbox.classList.contains('open')) document.body.style.overflow = '';
   }
 
-  async function init() {
+  async function loadData(isManualRefresh) {
+    if (isManualRefresh) els.refreshBtn.classList.add('spinning');
     try {
       const resp = await fetch(`${COS_BASE}/data/specimens.json?t=${Date.now()}`, { cache: 'no-store' });
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
       state.data = await resp.json();
       dataSourceMode = 'cloud';
+      if (isManualRefresh) showToast(`已同步最新数据 · 共 ${state.data.specimens.length} 条`);
     } catch (err) {
-      if (window.SHELL_ATLAS_DATA) {
+      if (!isManualRefresh && window.SHELL_ATLAS_DATA) {
         state.data = window.SHELL_ATLAS_DATA;
         dataSourceMode = 'local';
       } else {
-        els.resultCount.textContent = '加载云端数据失败：' + (err.message || err);
-        return;
+        if (isManualRefresh) showToast('刷新失败，请检查网络');
+        else els.resultCount.textContent = '加载云端数据失败：' + (err.message || err);
+        els.refreshBtn.classList.remove('spinning');
+        return false;
       }
+    } finally {
+      els.refreshBtn.classList.remove('spinning');
     }
     state.catRank = {};
     state.data.categories.forEach((c, i) => state.catRank[c] = i);
     els.capCategory.innerHTML = '<option value="待分类">待分类（由 AI 归类）</option>' +
       state.data.categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-
     renderMeta();
     renderCatQuick();
-    renderCatSheet('');
+    renderCatSheet(els.catSearchIn.value || '');
     renderStatusOpts();
     applyFilterAndRender();
-    bindEvents();
+    return true;
+  }
+
+  async function init() {
+    const ok = await loadData(false);
+    if (ok) bindEvents();
   }
 
   function getCatCounts() {
@@ -826,9 +958,48 @@
     els.filterBtn.classList.toggle('has-active', hasFilter);
     const tags = [];
     if (state.status !== 'ALL') tags.push(`<button class="active-tag" data-clear="status">${esc(state.status)} ×</button>`);
+    if (state.sort === 'newest') tags.push(`<button class="active-tag" data-clear="sort">最新入库 ×</button>`);
     if (state.dedup) tags.push(`<button class="active-tag" data-clear="dedup">仅看去重物种 ×</button>`);
     if (state.category !== 'ALL') tags.push(`<button class="active-tag" data-clear="category">${esc(state.category)} ×</button>`);
     els.activeTags.innerHTML = tags.join('');
+  }
+
+  function renderStatsDashboard() {
+    const all = state.data.specimens;
+    const uniqueAll = all.filter(s => s.status !== '未鉴定' && !s.is_duplicate).length;
+    const verified = all.filter(s => s.status === '已核对').length;
+    const pending = all.length - verified;
+    const pct = all.length ? Math.round((verified / all.length) * 100) : 0;
+    els.dashKpiCard.innerHTML = `
+      <div><div class="menu-stat-val">${uniqueAll}</div><div class="menu-stat-lbl">去重物种</div></div>
+      <div><div class="menu-stat-val">${all.length}</div><div class="menu-stat-lbl">总标本数</div></div>
+      <div><div class="menu-stat-val">${pct}%</div><div class="menu-stat-lbl">已核对率</div></div>
+      <div><div class="menu-stat-val">${pending}</div><div class="menu-stat-lbl">待办/未鉴</div></div>
+    `;
+    const rows = state.data.categories.map((cat, idx) => {
+      const sub = all.filter(s => s.category === cat);
+      const u = sub.filter(s => s.status !== '未鉴定' && !s.is_duplicate).length;
+      return { cat, idx, total: sub.length, unique: u };
+    }).filter(r => r.total > 0);
+
+    if (state.statsSort === 'count') {
+      rows.sort((a, b) => (b.unique - a.unique) || (b.total - a.total) || (a.idx - b.idx));
+    } else {
+      rows.sort((a, b) => a.idx - b.idx);
+    }
+    const maxVal = Math.max(1, ...rows.map(r => r.unique || r.total));
+    els.statsBars.innerHTML = rows.map(r => {
+      const w = Math.max(3, Math.round(((r.unique || r.total) / maxVal) * 100));
+      return `
+        <button class="stat-bar-row" data-stat-cat="${esc(r.cat)}">
+          <div class="stat-bar-top">
+            <strong>${esc(r.cat)}</strong>
+            <span class="nums">${r.unique} 种 · ${r.total} 只</span>
+          </div>
+          <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${w}%"></div></div>
+        </button>
+      `;
+    }).join('');
   }
 
   function applyFilterAndRender() {
@@ -838,13 +1009,16 @@
       if (state.category !== 'ALL' && s.category !== state.category) return false;
       if (state.dedup && (s.is_duplicate || s.status === '未鉴定')) return false;
       if (terms.length) {
-        const hay = `${s.name} ${s.latin} ${s.category} ${s.aphia_id || ''} ${s.note} ${s.status}`.toLowerCase();
+        const hay = `${s.name} ${s.latin} ${s.category} ${s.family || ''} ${s.genus || ''} ${s.aphia_id || ''} ${s.note} ${s.status}`.toLowerCase();
         for (const t of terms) if (!hay.includes(t)) return false;
       }
       return true;
     });
 
     list.sort((a, b) => {
+      if (state.sort === 'newest') {
+        return extractIdOrder(b.id) - extractIdOrder(a.id);
+      }
       if (state.sort === 'tax') {
         const ca = state.catRank[a.category] ?? 999;
         const cb = state.catRank[b.category] ?? 999;
@@ -867,11 +1041,14 @@
 
     const statusClass = st => st === '已核对' ? 'badge-status-ok' : (st === '未鉴定' ? 'badge-status-unk' : 'badge-status-warn');
 
-    els.grid.innerHTML = list.map((s, idx) => `
+    els.grid.innerHTML = list.map((s, idx) => {
+      const photos = getSpecimenPhotos(s);
+      const cover = photos[0];
+      return `
       <article class="card" data-idx="${idx}">
         <div class="card-img-wrap">
-          ${s.thumb || s.image
-            ? `<img src="${esc(resolveAssetUrl(s.thumb || s.image))}" alt="${esc(s.name)}" loading="lazy" />`
+          ${cover
+            ? `<img src="${esc(resolveAssetUrl(cover.thumb || cover.full))}" alt="${esc(s.name)}" loading="lazy" />`
             : `<div class="no-photo">暂无照片</div>`}
           <div class="card-badges">
             <span class="badge badge-cat">${esc(s.category)}</span>
@@ -880,6 +1057,7 @@
               ${s.status !== '已核对' ? `<span class="badge ${statusClass(s.status)}">${esc(s.status)}</span>` : ''}
             </div>
           </div>
+          ${photos.length > 1 ? `<span class="badge-multi">📷 ${photos.length} 图</span>` : ''}
         </div>
         <div class="card-body">
           <h2 class="card-name">${esc(s.name || '未命名')}</h2>
@@ -887,7 +1065,8 @@
           ${s.note ? `<div class="card-note">${esc(s.note)}</div>` : ''}
         </div>
       </article>
-    `).join('');
+    `;
+    }).join('');
   }
 
   /* Lightbox */
@@ -899,32 +1078,47 @@
     if (item && item.image) { const i2 = new Image(); i2.src = resolveAssetUrl(item.image); }
   }
 
-  function openLightbox(idx) {
-    if (idx < 0 || idx >= state.filtered.length) return;
-    state.lbIndex = idx;
+  function showLightboxPhoto(photos, pIdx) {
+    state.lbPhotoIdx = pIdx;
     const myToken = ++lbLoadToken;
     resetZoom();
-    const s = state.filtered[idx];
-    els.lbCounter.textContent = `${idx + 1} / ${state.filtered.length}`;
-    if (s.image || s.thumb) {
+    const p = photos[pIdx];
+    if (p) {
       els.lbImg.style.display = 'block';
       els.lbNoPhoto.style.display = 'none';
-      const thumbUrl = resolveAssetUrl(s.thumb || s.image);
-      const fullUrl = resolveAssetUrl(s.image || s.thumb);
-      // Show cached thumbnail immediately to avoid blank flash
+      const thumbUrl = resolveAssetUrl(p.thumb || p.full);
+      const fullUrl = resolveAssetUrl(p.full || p.thumb);
       els.lbImg.src = thumbUrl;
-      els.lbImg.alt = s.name;
       if (fullUrl !== thumbUrl) {
         const hi = new Image();
-        hi.onload = () => {
-          if (lbLoadToken === myToken) els.lbImg.src = fullUrl;
-        };
+        hi.onload = () => { if (lbLoadToken === myToken) els.lbImg.src = fullUrl; };
         hi.src = fullUrl;
       }
     } else {
       els.lbImg.style.display = 'none';
       els.lbNoPhoto.style.display = 'block';
     }
+    if (photos.length > 1) {
+      els.lbThumbs.classList.add('show');
+      els.lbThumbs.innerHTML = photos.map((ph, i) => `
+        <button class="lb-thumb-btn ${i === pIdx ? 'active' : ''}" data-pidx="${i}" title="${esc(ph.label || '图 ' + (i+1))}">
+          <img src="${esc(resolveAssetUrl(ph.thumb || ph.full))}" alt="" />
+        </button>
+      `).join('');
+    } else {
+      els.lbThumbs.classList.remove('show');
+      els.lbThumbs.innerHTML = '';
+    }
+  }
+
+  function openLightbox(idx) {
+    if (idx < 0 || idx >= state.filtered.length) return;
+    state.lbIndex = idx;
+    const s = state.filtered[idx];
+    const photos = getSpecimenPhotos(s);
+    els.lbCounter.textContent = `${idx + 1} / ${state.filtered.length}`;
+    els.lbImg.alt = s.name || '';
+    showLightboxPhoto(photos, 0);
     preloadNeighbor(idx + 1);
     preloadNeighbor(idx - 1);
     const statusClass = s.status === '已核对' ? 'badge-status-ok' : (s.status === '未鉴定' ? 'badge-status-unk' : 'badge-status-warn');
@@ -938,6 +1132,7 @@
         <span class="badge ${statusClass}">${esc(s.status)}</span>
         ${s.is_duplicate ? '<span class="badge badge-dup">同种重复标本</span>' : ''}
       </div>
+      ${(s.family || s.genus) ? `<div><div class="lb-section-title">分类学归属</div><div style="font-size:13px;color:#cbd5e1;">${[s.family ? '科：' + esc(s.family) : '', s.genus ? '属：' + esc(s.genus) : ''].filter(Boolean).join(' · ')}</div></div>` : ''}
       ${s.aphia_id ? `<div><div class="lb-section-title">WoRMS AphiaID</div><a class="lb-link" href="https://www.marinespecies.org/aphia.php?p=taxdetails&id=${s.aphia_id}" target="_blank" rel="noopener">${s.aphia_id} ↗</a></div>` : ''}
       <div><div class="lb-section-title">备注与考证</div><div class="lb-note-box">${esc(s.note || '无备注')}</div></div>
     `;
@@ -984,9 +1179,35 @@
       applyFilterAndRender(); els.searchInput.focus();
     });
 
+    els.refreshBtn.addEventListener('click', () => loadData(true));
     els.catTrigger.addEventListener('click', () => openSheet('catSheet'));
     els.filterBtn.addEventListener('click', () => openSheet('filterSheet'));
     els.moreBtn.addEventListener('click', () => openSheet('moreSheet'));
+    document.getElementById('openStatsBtn').addEventListener('click', () => {
+      closeSheet('moreSheet');
+      renderStatsDashboard();
+      openSheet('statsSheet');
+    });
+    els.statsSortOpts.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-ssort]');
+      if (!btn) return;
+      state.statsSort = btn.dataset.ssort;
+      els.statsSortOpts.querySelectorAll('button').forEach(b => b.classList.toggle('active', b === btn));
+      renderStatsDashboard();
+    });
+    els.statsBars.addEventListener('click', e => {
+      const row = e.target.closest('button[data-stat-cat]');
+      if (!row) return;
+      selectCategory(row.dataset.statCat);
+      closeSheet('statsSheet');
+    });
+    els.lbThumbs.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-pidx]');
+      if (!btn || state.lbIndex < 0) return;
+      e.stopPropagation();
+      const photos = getSpecimenPhotos(state.filtered[state.lbIndex]);
+      showLightboxPhoto(photos, Number(btn.dataset.pidx));
+    });
 
     document.querySelectorAll('.sheet-mask').forEach(mask => {
       mask.addEventListener('click', e => { if (e.target === mask) closeSheet(mask.id); });
@@ -1042,6 +1263,10 @@
       if (!btn) return;
       const k = btn.dataset.clear;
       if (k === 'status') { state.status = 'ALL'; renderStatusOpts(); }
+      if (k === 'sort') {
+        state.sort = 'tax';
+        els.sortOpts.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.sort === 'tax'));
+      }
       if (k === 'dedup') { state.dedup = false; els.dedupToggle.checked = false; }
       if (k === 'category') { state.category = 'ALL'; renderCatQuick(); renderCatSheet(''); }
       applyFilterAndRender();
@@ -1102,13 +1327,28 @@
       togglePurePhoto();
     });
 
-    // Mobile native touch swipe, single-tap pure-photo, and double-tap zoom
-    let touchMode = null; // 'swipe' | 'pan'
+    // Mobile native touch swipe, pinch-to-zoom, single-tap pure-photo, and double-tap zoom
+    let touchMode = null; // 'swipe' | 'pan' | 'pinch'
     let tStartX = 0, tStartY = 0, tLastX = 0, tLastY = 0;
+    let pinchStartDist = 0, pinchStartZoom = 1;
     let lastTapTime = 0, tapTimer = null, lastTouchEndTime = 0;
 
+    function getTouchDist(touches) {
+      const dx = touches[0].clientX - touches[1].clientX;
+      const dy = touches[0].clientY - touches[1].clientY;
+      return Math.hypot(dx, dy);
+    }
+
     els.lbStage.addEventListener('touchstart', e => {
-      if (e.target.closest('.lb-nav')) return;
+      if (e.target.closest('.lb-nav') || e.target.closest('.lb-thumbs')) return;
+      if (e.touches.length === 2) {
+        if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; }
+        touchMode = 'pinch';
+        pinchStartDist = getTouchDist(e.touches);
+        pinchStartZoom = state.zoom;
+        els.lbImg.classList.add('dragging');
+        return;
+      }
       if (e.touches.length !== 1) { touchMode = null; return; }
       const t = e.touches[0];
       tStartX = tLastX = t.clientX;
@@ -1125,7 +1365,18 @@
     }, { passive: true });
 
     els.lbStage.addEventListener('touchmove', e => {
-      if (!touchMode || e.touches.length !== 1) return;
+      if (!touchMode) return;
+      if (touchMode === 'pinch' && e.touches.length === 2) {
+        e.preventDefault();
+        const dist = getTouchDist(e.touches);
+        if (pinchStartDist > 0) {
+          state.zoom = Math.min(6, Math.max(1, pinchStartZoom * (dist / pinchStartDist)));
+          if (state.zoom <= 1.02) { state.panX = 0; state.panY = 0; }
+          updateTransform();
+        }
+        return;
+      }
+      if (e.touches.length !== 1) return;
       const t = e.touches[0];
       tLastX = t.clientX;
       tLastY = t.clientY;
@@ -1148,6 +1399,14 @@
       if (!touchMode) return;
       lastTouchEndTime = Date.now();
       const mode = touchMode;
+      if (mode === 'pinch') {
+        if (e.touches.length < 2) {
+          touchMode = null;
+          els.lbImg.classList.remove('dragging');
+          if (state.zoom <= 1.05) resetZoom();
+        }
+        return;
+      }
       touchMode = null;
       els.lbImg.classList.remove('dragging');
       const dx = tLastX - tStartX;
