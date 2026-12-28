@@ -334,6 +334,7 @@
     position: fixed; inset: 0; z-index: 90;
     background: rgba(15, 23, 42, 0.48); backdrop-filter: blur(3px);
     display: none; align-items: flex-end; justify-content: center;
+    overscroll-behavior: contain; touch-action: none;
   }
   .sheet-mask.open { display: flex; }
   @media (min-width: 768px) {
@@ -364,7 +365,9 @@
     width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 16px;
   }
   .sheet-body {
-    padding: 14px 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;
+    padding: 14px 18px 20px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain; touch-action: pan-y;
+    display: flex; flex-direction: column; gap: 16px;
   }
   .sheet-sec-title {
     font-size: 12px; font-weight: 600; color: var(--ink-subtle);
@@ -949,13 +952,40 @@
     return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   }
 
+  let bodyLocked = false;
+  let savedScrollY = 0;
+  function lockBodyScroll() {
+    if (bodyLocked) return;
+    bodyLocked = true;
+    savedScrollY = window.scrollY || window.pageYOffset || 0;
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${savedScrollY}px`;
+    document.body.style.left = '0';
+    document.body.style.right = '0';
+    document.body.style.width = '100%';
+    document.body.style.overflow = 'hidden';
+  }
+  function unlockBodyScroll() {
+    if (!bodyLocked) return;
+    const anyOpen = els.lightbox.classList.contains('open') || document.querySelector('.sheet-mask.open');
+    if (anyOpen) return;
+    bodyLocked = false;
+    document.body.style.position = '';
+    document.body.style.top = '';
+    document.body.style.left = '';
+    document.body.style.right = '';
+    document.body.style.width = '';
+    document.body.style.overflow = '';
+    window.scrollTo(0, savedScrollY);
+  }
+
   function openSheet(id) {
     document.getElementById(id).classList.add('open');
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
   }
   function closeSheet(id) {
     document.getElementById(id).classList.remove('open');
-    if (!els.lightbox.classList.contains('open')) document.body.style.overflow = '';
+    unlockBodyScroll();
   }
 
   async function loadData(isManualRefresh) {
@@ -1301,14 +1331,14 @@
       <div><div class="lb-section-title">备注与考证</div><div class="lb-note-box">${esc(s.note || '无备注')}</div></div>
     `;
     els.lightbox.classList.add('open');
-    document.body.style.overflow = 'hidden';
+    lockBodyScroll();
   }
 
   function closeLightbox() {
     els.lightbox.classList.remove('open', 'pure-photo');
     const fb = document.getElementById('lbFullBtn');
     if (fb) fb.textContent = '全屏图';
-    document.body.style.overflow = '';
+    unlockBodyScroll();
   }
 
   function togglePurePhoto() {
@@ -1325,10 +1355,11 @@
 
   function selectCategory(cat) {
     state.category = cat;
+    savedScrollY = 0;
     renderCatQuick();
     renderCatSheet(els.catSearchIn.value);
     applyFilterAndRender();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!bodyLocked) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function bindEvents() {
