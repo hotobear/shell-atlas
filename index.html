@@ -341,18 +341,18 @@
   }
   .sheet {
     background: var(--surface); width: 100%; max-width: 560px;
-    border-radius: 20px 20px 0 0; max-height: 85vh; max-height: 85dvh;
+    border-radius: 20px 20px 0 0; max-height: 88%;
     display: flex; flex-direction: column; overflow: hidden;
     box-shadow: 0 -8px 40px rgba(0,0,0,0.2);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  /* Keep category sheet tall so filtering to 1 item never collapses behind iOS keyboard */
+  /* Percentage of .sheet-mask (which tracks visualViewport), so it NEVER overflows top or hides behind keyboard */
   #catSheet .sheet {
-    height: 82vh; height: 82dvh;
+    height: 85%;
   }
   @media (min-width: 768px) {
-    .sheet { border-radius: 18px; max-height: 80vh; }
-    #catSheet .sheet { height: 76vh; }
+    .sheet { border-radius: 18px; max-height: 82%; }
+    #catSheet .sheet { height: 76%; }
   }
   .sheet-head {
     display: flex; align-items: center; justify-content: space-between;
@@ -1418,16 +1418,17 @@
       showLightboxPhoto(photos, Number(btn.dataset.pidx));
     });
 
-    // Keep open bottom sheets above the iOS virtual keyboard using visualViewport
+    // Keep open bottom sheets fitted cleanly inside visualViewport above iOS keyboard
     if (window.visualViewport) {
       const syncViewport = () => {
         const vv = window.visualViewport;
         document.querySelectorAll('.sheet-mask').forEach(mask => {
-          mask.style.height = vv.height + 'px';
-          mask.style.top = vv.offsetTop + 'px';
+          mask.style.height = Math.round(vv.height) + 'px';
+          mask.style.top = Math.round(vv.offsetTop) + 'px';
           mask.style.bottom = 'auto';
         });
       };
+      syncViewport();
       window.visualViewport.addEventListener('resize', syncViewport);
       window.visualViewport.addEventListener('scroll', syncViewport);
     }
